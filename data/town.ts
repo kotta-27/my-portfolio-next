@@ -76,9 +76,9 @@ export const town: Record<Lang, TownStrings> = {
       link: { text: 'スタディスト', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
-        { name: 'Vue.js', note: '素直なリアクティビティで、書きやすく読みやすい' },
-        { name: 'Three.js', note: 'ブラウザだけで 3D。この街もこれ' },
-        { name: '検索技術', note: '欲しい結果が上に来る仕組み' },
+        { name: 'Vue.js', note: '仕事でも個人開発でも' },
+        { name: 'Three.js', note: 'この街もこれ' },
+        { name: '検索技術', note: 'いまの仕事の本題' },
       ],
       awards: 'AWARDS & EXHIBITS',
       awardItems: [
@@ -118,9 +118,9 @@ export const town: Record<Lang, TownStrings> = {
       link: { text: 'Studist', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
-        { name: 'Vue.js', note: 'Plain reactivity and single-file components' },
-        { name: 'Three.js', note: '3D in the browser. This town, too' },
-        { name: 'Search', note: 'Getting the right result to the top' },
+        { name: 'Vue.js', note: 'At work and on side projects' },
+        { name: 'Three.js', note: 'This town, too' },
+        { name: 'Search', note: 'My day job' },
       ],
       awards: 'AWARDS & EXHIBITS',
       awardItems: [
