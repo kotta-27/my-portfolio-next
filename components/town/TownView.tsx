@@ -265,7 +265,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
         ref={aside}
         aria-live="polite"
         aria-hidden={!panel}
-        className={`absolute z-20 flex flex-col gap-[14px] overflow-auto rounded-[20px] bg-tile px-6 pb-[26px] pt-[22px] text-ink shadow-[0_6px_0_rgb(var(--shadow-rgb)/0.1),0_20px_50px_rgb(var(--shadow-rgb)/0.12)] transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] inset-x-[10px] bottom-[10px] ${sheetFull ? 'h-[86%]' : 'h-[40%]'} transition-[transform,height] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-[84px] sm:h-auto sm:w-[min(600px,54%)] ${
+        className={`absolute z-20 flex flex-col gap-[14px] overflow-auto rounded-[20px] bg-tile px-4 pb-[26px] sm:px-6 pt-[22px] text-ink shadow-[0_6px_0_rgb(var(--shadow-rgb)/0.1),0_20px_50px_rgb(var(--shadow-rgb)/0.12)] transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] inset-x-[4px] bottom-[4px] ${sheetFull ? 'h-[86%]' : 'h-[40%]'} transition-[transform,height] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-[84px] sm:h-auto sm:w-[min(600px,54%)] ${
           panel ? 'translate-x-0 translate-y-0' : 'translate-y-[calc(100%+20px)] sm:translate-x-[calc(100%+30px)] sm:translate-y-0'
         }`}
       >
