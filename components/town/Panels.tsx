@@ -61,7 +61,7 @@ function About({ lang }: { lang: Lang }) {
         {a.likeItems.map((f) => (
           <li key={f.name} className="flex flex-col gap-[6px] rounded-[14px] bg-soft p-[14px]">
             <b className="text-[15px]">{f.name}</b>
-            <span className="text-[12px] leading-[1.6] text-mute">{f.note}</span>
+            {f.note && <span className="text-[12px] leading-[1.6] text-mute">{f.note}</span>}
           </li>
         ))}
       </ul>

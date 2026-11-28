@@ -38,7 +38,7 @@ type TownStrings = {
     link: { text: string; href: string }
     likes: string
     /** 好きな技術。パネルの 3 列に収まる短さで（長い説明は data/favoriteTech.ts） */
-    likeItems: { name: string; note: string }[]
+    likeItems: { name: string; note?: string }[]
     awards: string
     /** 受賞・展示。名前は短くしたもの（正式名は data/awards.ts）。best は一番の受賞（色を変える） */
     awardItems: { date: string; title: string; badge: string; best?: boolean }[]
@@ -76,9 +76,9 @@ export const town: Record<Lang, TownStrings> = {
       link: { text: 'スタディスト', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
-        { name: 'Vue.js', note: '仕事でも個人開発でも' },
-        { name: 'Three.js', note: 'この街もこれ' },
-        { name: '検索技術', note: 'いまの仕事の本題' },
+        { name: 'Vue.js' },
+        { name: 'Three.js' },
+        { name: '検索技術', note: 'OpenSearch, RAG' },
       ],
       awards: 'AWARDS & EXHIBITS',
       awardItems: [
@@ -118,9 +118,9 @@ export const town: Record<Lang, TownStrings> = {
       link: { text: 'Studist', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
-        { name: 'Vue.js', note: 'At work and on side projects' },
-        { name: 'Three.js', note: 'This town, too' },
-        { name: 'Search', note: 'My day job' },
+        { name: 'Vue.js' },
+        { name: 'Three.js' },
+        { name: 'Search', note: 'OpenSearch, RAG' },
       ],
       awards: 'AWARDS & EXHIBITS',
       awardItems: [
