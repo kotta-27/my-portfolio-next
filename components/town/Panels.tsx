@@ -1,9 +1,8 @@
 import Image from 'next/image'
 import type { ReactNode } from 'react'
 import { FaGithub, FaXTwitter } from 'react-icons/fa6'
-import { PiArrowRightBold, PiEnvelopeSimpleBold, PiMagnifyingGlassBold } from 'react-icons/pi'
+import { PiArrowRightBold, PiEnvelopeSimpleBold } from 'react-icons/pi'
 import { SiThreedotjs } from 'react-icons/si'
-import type { IconType } from 'react-icons'
 import type { Lang } from '@/types'
 import { featured, home } from '@/data/home'
 import { projectsData } from '@/data/projects'
@@ -31,18 +30,18 @@ function More({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /**
- * LIKES のアイコン。Vue.js は公式の 2 色のロゴ（public/logos/vue.svg）をそのまま使う（1 色のアイコンでは 2 色を出せないため）。
- * ほかは react-icons で、色はトークンだけ
+ * LIKES のアイコン。Vue.js と検索技術（OpenSearch のマーク）は公式の 2 色のロゴ（public/logos/）をそのまま使う（1 色のアイコンでは 2 色を出せないため）。
+ * Three.js は react-icons で、色はトークン
  */
-const LIKE_ICONS: Record<'three' | 'search', { Icon: IconType; className: string }> = {
-  three: { Icon: SiThreedotjs, className: 'text-ink' },
-  search: { Icon: PiMagnifyingGlassBold, className: 'text-coral' },
+const LOGO_FILES: Record<'vue' | 'search', { src: string; width: number; height: number }> = {
+  vue: { src: '/logos/vue.svg', width: 30, height: 26 },
+  search: { src: '/logos/opensearch.svg', width: 24, height: 27 },
 }
 
 function LikeIcon({ icon }: { icon: 'vue' | 'three' | 'search' }) {
-  if (icon === 'vue') return <Image src="/logos/vue.svg" alt="" width={30} height={26} className="h-[26px] w-[30px]" />
-  const { Icon, className } = LIKE_ICONS[icon]
-  return <Icon aria-hidden className={`text-[26px] ${className}`} />
+  if (icon === 'three') return <SiThreedotjs aria-hidden className="text-[26px] text-ink" />
+  const logo = LOGO_FILES[icon]
+  return <Image src={logo.src} alt="" width={logo.width} height={logo.height} className="h-[26px] w-auto" />
 }
 
 /** ABOUT（名刺の形）: 写真と名前 → これまで → 好きな技術 → 受賞・展示 → 余談 */
