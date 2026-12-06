@@ -42,7 +42,8 @@ type TownStrings = {
     link: { text: string; href: string }
     likes: string
     /** 好きな技術。パネルの 3 列に収まる短さで（長い説明は data/favoriteTech.ts） */
-    likeItems: { name: string; note?: string }[]
+    /** 好きな技術。icon は components/town/Panels.tsx の LIKE_ICONS のキー、tags は名前の下に小さく並べる */
+    likeItems: { name: string; icon: 'vue' | 'three' | 'search'; tags?: string[] }[]
     awards: string
     /** 受賞・展示。名前は短くしたもの（正式名は data/awards.ts）。best は一番の受賞（色を変える） */
     awardItems: { date: string; title: string; badge: string; best?: boolean }[]
@@ -82,9 +83,9 @@ export const town: Record<Lang, TownStrings> = {
       link: { text: '株式会社スタディスト', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
-        { name: 'Vue.js' },
-        { name: 'Three.js' },
-        { name: '検索技術', note: 'OpenSearch, RAG' },
+        { name: 'Vue.js', icon: 'vue' },
+        { name: 'Three.js', icon: 'three' },
+        { name: '検索技術', icon: 'search', tags: ['OpenSearch', 'RAG'] },
       ],
       awards: 'AWARDS & EXHIBITS',
       awardItems: [
@@ -126,9 +127,9 @@ export const town: Record<Lang, TownStrings> = {
       link: { text: 'Studist', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
-        { name: 'Vue.js' },
-        { name: 'Three.js' },
-        { name: 'Search', note: 'OpenSearch, RAG' },
+        { name: 'Vue.js', icon: 'vue' },
+        { name: 'Three.js', icon: 'three' },
+        { name: 'Search', icon: 'search', tags: ['OpenSearch', 'RAG'] },
       ],
       awards: 'AWARDS & EXHIBITS',
       awardItems: [

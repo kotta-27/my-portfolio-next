@@ -1,7 +1,9 @@
 import Image from 'next/image'
 import type { ReactNode } from 'react'
 import { FaGithub, FaXTwitter } from 'react-icons/fa6'
-import { PiArrowRightBold, PiEnvelopeSimpleBold } from 'react-icons/pi'
+import { PiArrowRightBold, PiEnvelopeSimpleBold, PiMagnifyingGlassBold } from 'react-icons/pi'
+import { SiThreedotjs } from 'react-icons/si'
+import type { IconType } from 'react-icons'
 import type { Lang } from '@/types'
 import { featured, home } from '@/data/home'
 import { projectsData } from '@/data/projects'
@@ -26,6 +28,21 @@ function More({ href, children }: { href: string; children: ReactNode }) {
       <PiArrowRightBold className="text-[12px] transition-transform duration-200 group-hover:translate-x-[3px]" />
     </a>
   )
+}
+
+/**
+ * LIKES のアイコン。Vue.js は公式の 2 色のロゴ（public/logos/vue.svg）をそのまま使う（1 色のアイコンでは 2 色を出せないため）。
+ * ほかは react-icons で、色はトークンだけ
+ */
+const LIKE_ICONS: Record<'three' | 'search', { Icon: IconType; className: string }> = {
+  three: { Icon: SiThreedotjs, className: 'text-ink' },
+  search: { Icon: PiMagnifyingGlassBold, className: 'text-coral' },
+}
+
+function LikeIcon({ icon }: { icon: 'vue' | 'three' | 'search' }) {
+  if (icon === 'vue') return <Image src="/logos/vue.svg" alt="" width={30} height={26} className="h-[26px] w-[30px]" />
+  const { Icon, className } = LIKE_ICONS[icon]
+  return <Icon aria-hidden className={`text-[26px] ${className}`} />
 }
 
 /** ABOUT（名刺の形）: 写真と名前 → これまで → 好きな技術 → 受賞・展示 → 余談 */
@@ -59,9 +76,21 @@ function About({ lang }: { lang: Lang }) {
       <h3 className="font-mono text-[10.5px] font-bold tracking-[.08em] text-mute">{a.likes}</h3>
       <ul className="grid gap-[10px] sm:grid-cols-3">
         {a.likeItems.map((f) => (
-          <li key={f.name} className="flex flex-col gap-[6px] rounded-[14px] bg-soft p-[14px]">
-            <b className="text-[15px]">{f.name}</b>
-            {f.note && <span className="text-[12px] leading-[1.6] text-mute">{f.note}</span>}
+          // スマホ: アイコンの横に名前とタグ（1 行ずつ）／広い画面: アイコンの下に名前とタグ（3 列）
+          <li key={f.name} className="flex items-center gap-3 rounded-[14px] bg-soft px-[14px] py-3 sm:flex-col sm:items-start sm:gap-[10px] sm:py-4">
+            <LikeIcon icon={f.icon} />
+            <span className="flex flex-wrap items-center gap-x-[10px] gap-y-[6px] sm:flex-col sm:items-start">
+            <b className="text-[16px]">{f.name}</b>
+            {f.tags && (
+              <span className="flex flex-wrap gap-1">
+                {f.tags.map((tag) => (
+                  <span key={tag} className="rounded-[6px] bg-tile px-[7px] py-[3px] font-mono text-[10.5px] font-bold text-mute">
+                    {tag}
+                  </span>
+                ))}
+              </span>
+            )}
+            </span>
           </li>
         ))}
       </ul>
