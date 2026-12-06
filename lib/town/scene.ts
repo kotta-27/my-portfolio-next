@@ -51,7 +51,7 @@ export type TownInput = {
   onLink: (href: string) => void
   /** 手前の左のレバーを倒した（ライト / ダークを入れ替える） */
   onToggleTheme: () => void
-  /** 今の言語（札の最初の向き）。札を回し終えたら onToggleLang を呼ぶ */
+  /** 今の言語（札の最初の向き）。札を押したらすぐ onToggleLang を呼ぶ（文言の取り直しは、札が回っているあいだに進む） */
   lang: 'ja' | 'en'
   onToggleLang: () => void
   /** 今がダークか（レバーの最初の向き） */
@@ -942,7 +942,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     card.add(front, back)
     town.add(group)
     const a = input.lang === 'ja' ? Math.PI : 0
-    return { group, card, angle: a, goal: a, sent: true }
+    return { group, card, angle: a, goal: a, from: a, t: 1, clicked: false }
   })()
   // レバーと札も、ベンチと同じく長押しで持ち上げて置き直せる（短く押すだけなら、いつもどおり切り替える）。足元は 4 × 2 の台
   for (const [id, group] of [['lever', lever.group], ['flip', flip.group]] as const) {
@@ -1464,12 +1464,15 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     if (!click) return
     const b = pick(e)
     // レバー: ライト / ダークを入れ替える（パネルは開いたまま）
-    // 札: 半回転させ、回り終えたら言語を切り替える（パネルは開いたまま）
+    // 札: 押したらすぐ言語を切り替え始め、そのあいだに半回転する（パネルは開いたまま）
     if (b === flip) {
-      if (!flip.sent) return
+      if (flip.t < 1) return
+      flip.from = flip.angle
       flip.goal = flip.goal === 0 ? Math.PI : 0
-      flip.sent = false
+      flip.t = 0
+      flip.clicked = true
       sfx.turn(pan(flip.group.position.x))
+      input.onToggleLang()
       loop()
       return
     }
@@ -1693,19 +1696,20 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
       moving = true
     }
     // 看板: カーソルを乗せると少し持ち上がる
-    // 札: 回り終えたら言語を切り替える（画面を作り直すので、その前に回し切る）
-    {
-      const d = flip.goal - flip.angle
-      flip.angle += d * Math.min(1, dt * (input.reducedMotion ? 60 : 8))
-      if (Math.abs(d) < 0.003) flip.angle = flip.goal
-      flip.card.rotation.x = flip.angle
-      if (flip.angle !== flip.goal) moving = true
-      else if (!flip.sent) {
-        flip.sent = true
-        sfx.click(2, pan(flip.group.position.x))
-        input.onToggleLang()
+    // 札: 0.35 秒で半回転する（少し行き過ぎて戻る）。止まったらカチッと鳴らす
+    if (flip.t < 1) {
+      flip.t = input.reducedMotion ? 1 : Math.min(1, flip.t + dt / 0.35)
+      const u = flip.t
+      const back = 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) // 行き過ぎてから戻る
+      flip.angle = flip.from + (flip.goal - flip.from) * back
+      if (flip.t >= 1) {
+        flip.angle = flip.goal
+        if (flip.clicked) sfx.click(2, pan(flip.group.position.x))
+        flip.clicked = false
       }
+      moving = true
     }
+    flip.card.rotation.x = flip.angle
     // レバー: 倒れる向きへ回る（台は動かさない）。小さい歯車は逆向きに 3 倍回る
     {
       const d = lever.goal - lever.angle
@@ -1781,9 +1785,12 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     goTo,
     setLang(lang) {
       const goal = lang === 'ja' ? Math.PI : 0
+      // 札から切り替えたときは、すでにその向きへ回っている
       if (goal === flip.goal) return
+      flip.from = flip.angle
       flip.goal = goal
-      flip.sent = true // 上のボタンから来たので、回り終えても切り替えを頼まない
+      flip.t = 0
+      flip.clicked = false
       loop()
     },
     setDark(dark) {
