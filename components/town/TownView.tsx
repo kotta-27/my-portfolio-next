@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FaGithub, FaXTwitter } from 'react-icons/fa6'
 import { SiZenn } from 'react-icons/si'
-import { PiArrowRightBold, PiEnvelopeSimpleBold, PiXBold } from 'react-icons/pi'
+import { PiArrowRightBold, PiArrowsHorizontalBold, PiEnvelopeSimpleBold, PiXBold } from 'react-icons/pi'
 import type { IconType } from 'react-icons'
 import type { Lang } from '@/types'
 import { town, townLinks, type TownLink } from '@/data/town'
@@ -235,19 +235,27 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
       )}
 
 
-      {/* PC: 人形の頭の右横の吹き出し（W A S D で歩ける）。位置と出し入れ（data-state: off / on / gone）は街が合わせる（lib/town/scene.ts）。
-          出すときは少し間をおいてから、キーで歩き始めたら（gone）ゆっくり浮きながら消える。白い壁や道に溶けないよう、濃い地（ink）に白いキー */}
-      <div ref={bubble} aria-hidden data-state="off" className="group pointer-events-none absolute z-[5] -translate-y-1/2 pl-[14px]">
-        <div className="relative flex translate-y-1 items-center gap-[14px] whitespace-nowrap rounded-[16px] bg-ink px-[18px] py-[13px] text-[17px] font-bold text-paper opacity-0 shadow-[0_3px_0_rgb(var(--shadow-rgb)/0.22),0_8px_20px_rgb(var(--shadow-rgb)/0.18)] transition-[opacity,transform] duration-300 group-data-[state=gone]:-translate-y-3 group-data-[state=on]:translate-y-0 group-data-[state=gone]:duration-1000 group-data-[state=on]:opacity-100 group-data-[state=on]:delay-300 motion-reduce:!transform-none">
-          <span className="grid grid-cols-3 gap-[3px]">
+      {/* 人形の頭の右横の吹き出し。PC は W A S D のキーの絵、タッチの端末（data-touch=true）は左右の矢印と「スワイプで歩けるよ！」。
+          位置と出し入れ（data-state: off / on / gone）・data-touch は街が合わせる（lib/town/scene.ts）。
+          出すときは少し間をおいてから、歩き始めたら（gone）ゆっくり浮きながら消える。白い壁や道に溶けないよう、濃い地（ink）に白いキー。
+          狭い画面では小さく（人形の右の空きに収める） */}
+      <div ref={bubble} aria-hidden data-state="off" data-touch="false" className="group pointer-events-none absolute z-[5] -translate-y-1/2 pl-[10px] sm:pl-[14px]">
+        <div className="relative flex translate-y-1 items-center gap-[9px] whitespace-nowrap rounded-[12px] bg-ink px-[11px] py-[8px] text-[13px] font-bold leading-[1.35] text-paper opacity-0 shadow-[0_3px_0_rgb(var(--shadow-rgb)/0.22),0_8px_20px_rgb(var(--shadow-rgb)/0.18)] transition-[opacity,transform] duration-300 group-data-[state=gone]:-translate-y-3 group-data-[state=on]:translate-y-0 group-data-[state=gone]:duration-1000 group-data-[state=on]:opacity-100 group-data-[state=on]:delay-300 motion-reduce:!transform-none sm:gap-[14px] sm:rounded-[16px] sm:px-[18px] sm:py-[13px] sm:text-[17px]">
+          <span className="grid shrink-0 grid-cols-3 gap-[2px] group-data-[touch=true]:hidden sm:gap-[3px]">
             {WALK_KEYS.map(({ key, at }) => (
-              <kbd key={key} className={`grid h-[26px] w-[26px] place-items-center rounded-[6px] bg-paper font-mono text-[13px] font-extrabold leading-none text-ink shadow-[0_2px_0_rgb(var(--shadow-rgb)/0.45)] ${at}`}>
+              <kbd key={key} className={`grid h-[19px] w-[19px] place-items-center rounded-[4px] bg-paper font-mono text-[10.5px] font-extrabold leading-none text-ink shadow-[0_1.5px_0_rgb(var(--shadow-rgb)/0.45)] sm:h-[26px] sm:w-[26px] sm:rounded-[6px] sm:text-[13px] ${at}`}>
                 {key}
               </kbd>
             ))}
           </span>
-          {t.walkBubble}
-          <span aria-hidden className="absolute right-full top-1/2 -mr-2 -mt-2 h-4 w-4 rotate-45 rounded-[3px] bg-ink" />
+          <span className="group-data-[touch=true]:hidden">{t.walkBubble}</span>
+          <PiArrowsHorizontalBold className="hidden shrink-0 text-[20px] group-data-[touch=true]:block sm:text-[26px]" />
+          <span className="hidden group-data-[touch=true]:block">
+            {t.walkBubbleTouch[0]}
+            <br />
+            {t.walkBubbleTouch[1]}
+          </span>
+          <span aria-hidden className="absolute right-full top-1/2 -mr-[6px] -mt-[6px] h-3 w-3 rotate-45 rounded-[2px] bg-ink sm:-mr-2 sm:-mt-2 sm:h-4 sm:w-4 sm:rounded-[3px]" />
         </div>
       </div>
 

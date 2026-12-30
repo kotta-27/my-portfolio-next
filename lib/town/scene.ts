@@ -66,7 +66,7 @@ export type TownInput = {
   onNear?: (id: Section) => void
   /** タッチの端末で、押した場所に出すスティック（HTML）。中の要素がつまみ。街が位置と傾きを合わせる */
   stick?: HTMLElement | null
-  /** PC で人形の頭の右横に出す、歩き方の吹き出し（HTML）。街が位置と data-state（off / on / gone）を合わせる */
+  /** 人形の頭の右横に出す、歩き方の吹き出し（HTML）。タッチの端末かどうかは data-touch で伝える（中身が変わる）。街が位置と data-state（off / on / gone）を合わせる */
   bubble?: HTMLElement | null
   onReady: () => void
 }
@@ -1083,11 +1083,12 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
   let openOnArrive = true
   let beckon: { b: Building; next: number; left: number } | null = null // 入口を示すために、建物を何度か弾ませる
 
-  // ───────── PC: 人形の頭の右横の吹き出し（W A S D で歩ける） ─────────
-  // 最初に建物の前に着いたら出し、パネルを開いているあいだは隠す。キーで歩き始めたら消して、もう出さない。
+  // ───────── 人形の頭の右横の吹き出し（PC: W A S D で歩ける / タッチ: スワイプで歩ける） ─────────
+  // 最初に建物の前に着いたら出し、パネルを開いているあいだは隠す。キー（タッチならスティック）で歩き始めたら消して、もう出さない。
   // 頭の上だと、最初に止まる場所で建物の看板に重なるので、右横に出す
   const touchWalk = matchMedia('(pointer: coarse)').matches
-  const bubbleEl = touchWalk ? null : (input.bubble ?? null)
+  const bubbleEl = input.bubble ?? null
+  if (bubbleEl) bubbleEl.dataset.touch = String(touchWalk)
   let bubble: 'wait' | 'show' | 'gone' = 'wait'
   let bubbleAt = { x: NaN, y: NaN } // 前に置いた位置（px）。変わったときだけ書き換える
   const headSide = new THREE.Vector3()
@@ -1104,7 +1105,8 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     headSide.x += Math.cos(view.yaw) * 7
     headSide.z -= Math.sin(view.yaw) * 7
     headSide.project(camera)
-    const x = Math.round(((headSide.x + 1) / 2) * vw)
+    // 画面の右端からはみ出すときは、内側へ寄せる
+    const x = Math.min(Math.round(((headSide.x + 1) / 2) * vw), vw - bubbleEl.offsetWidth - 4)
     const y = Math.round(((1 - headSide.y) / 2) * vh)
     if (x === bubbleAt.x && y === bubbleAt.y) return
     bubbleAt = { x, y }
@@ -1406,6 +1408,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
         // スティックを倒した量（左右だけ）で歩く速さが決まる。大きく倒すと速い
         const off = Math.max(-STICK, Math.min(STICK, e.clientX - swipe.x0))
         swipe.vel = Math.abs(off) < 6 ? 0 : (off / STICK) * SPEED * 1.4
+        if (swipe.vel !== 0) dismissBubble()
         if (swipe.vel !== 0 && (path.length || goal || snapTo || panelOpen)) {
           // 歩き出す: パネルを閉じ、建物の前からは道へ
           goal = null

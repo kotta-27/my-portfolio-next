@@ -19,8 +19,10 @@ type TownStrings = {
   /** 建物の看板。title は英字、sub は看板に小さく添える */
   buildings: Record<Section, { title: string; sub: string }>
   hint: string
-  /** PC で人形の頭の上に出す吹き出し。W A S D のキーの絵のあとに続ける */
+  /** PC で人形の頭の横に出す吹き出し。W A S D のキーの絵のあとに続ける */
   walkBubble: string
+  /** タッチの端末（スマホ・タブレット）の吹き出し。左右の矢印の絵のあとに、2 行で */
+  walkBubbleTouch: [string, string]
   /** 街の読み上げ */
   label: string
   close: string
@@ -60,6 +62,7 @@ export const town: Record<Lang, TownStrings> = {
     },
     hint: '建物や看板をクリック ／ ← → か A D で歩く・↑ W で入る・↓ S で道に戻る ／ ベンチやスイッチは長押しで動かせる',
     walkBubble: 'で歩けるよ！',
+    walkBubbleTouch: ['スワイプで', '歩けるよ！'],
     label: 'レゴで組んだ街。建物がそれぞれ、自己紹介・作ったもの・経歴・書いたもの・連絡先になっている',
     close: '閉じる',
     mapLabel: '街の地図',
@@ -103,6 +106,7 @@ export const town: Record<Lang, TownStrings> = {
     },
     hint: 'Click a building or sign / ← → or A D walk, ↑ W enter, ↓ S back to the street / long-press a bench or switch to move it',
     walkBubble: 'to walk!',
+    walkBubbleTouch: ['Swipe', 'to walk!'],
     label: 'A town built from bricks. Each building is a section: about, works, career, writing and contact',
     close: 'Close',
     mapLabel: 'Town map',
