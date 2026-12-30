@@ -12,7 +12,7 @@ import { propStore } from '@/lib/town/store'
  * トップの「レゴの街」。プロムナード沿いに建物が 5 つ並び、それぞれがサイトのセクション。
  * 人形が歩いて建物の前に着くと onArrive が呼ばれ、画面の側（components/town/TownView.tsx）がその中身を開く。
  * 寸法は mm（1 スタッド 8mm、ブロック 1 段 9.6mm）。人形は高さ約 40mm で、オリジナルの形。
- * 手前の歩道のベンチは、長押しで持ち上げて、スタッドに合わせて置き直せる（Clutch と同じ手触り。置ける範囲は道の手前の歩道だけ）。
+ * 手前の歩道のベンチと、レバー（LIGHTS）・札（LANGUAGE）は、長押しで持ち上げて、スタッドに合わせて置き直せる（Clutch と同じ手触り。置ける範囲は道の手前の歩道だけ）。
  * three は大きいので、このファイルは TownView が動的に読み込む。
  */
 
@@ -66,6 +66,8 @@ export type TownInput = {
   onNear?: (id: Section) => void
   /** タッチの端末で、押した場所に出すスティック（HTML）。中の要素がつまみ。街が位置と傾きを合わせる */
   stick?: HTMLElement | null
+  /** PC で人形の頭の右横に出す、歩き方の吹き出し（HTML）。街が位置と data-state（off / on / gone）を合わせる */
+  bubble?: HTMLElement | null
   onReady: () => void
 }
 
@@ -85,6 +87,8 @@ export type TownBench = {
 export function mountTown(host: HTMLElement, input: TownInput): TownBench {
   const disposers: (() => void)[] = []
   let needsRender = true
+  // 冬（12〜2 月）のあいだ、街に雪が積もり、雪が降る（見る人の端末の日付で決める）
+  const winter = [11, 0, 1].includes(new Date().getMonth())
 
   // ───────── 部品 ─────────
   const mats = new Map<string, THREE.MeshPhysicalMaterial>()
@@ -184,9 +188,11 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
       m.envMapIntensity = 0.35
       mats.set(key, m)
     }
+    let tiers = 0
     for (let k = 0; ; k++) {
       const front = k * step // 前のスロープが占める最初の列（前の端から数えて）
       if (2 * (front + run) > d) break
+      tiers = k + 1
       const zOf = (row: number, n: number) => z0 + d * P / 2 - (row + n / 2) * P // 前の端から row 列目から n 列の中心
       const y = y0 + k * BR
       put(parent, slopeGeo(w, run), m, 0, y, zOf(front, run))
@@ -195,6 +201,11 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
       const fill = d - 2 * (front + run)
       if (fill > 0) put(parent, blockGeo(w, fill, 3, false), m, 0, y, zOf(front + run, fill))
     }
+    // 雪: 屋根全体に、均等な薄い層で積もる（ふちは 2mm だけ屋根の色を残す）。
+    // 斜面の高さは、段ごとのスロープの下の縁（高さ 1.6）を結んだ線のすぐ上（段の角が雪を突き抜けないように）
+    const rise = BR / (step * P)
+    const ridge = tiers * BR + 1.7
+    snowField(parent, w * P, d * P, 0, y0, z0, { t: 2.2, r: 1.6, inset: 2, wob: 0, lump: 0, sink: 1.5, base: (lz) => Math.min(1.9 + rise * ((d * P) / 2 - Math.abs(lz)), ridge) })
   }
   /** ブロックを n 段積む（一番上だけスタッド付き）。x, z は足元の中心。積んだ上面の高さを返す */
   const stack = (parent: THREE.Object3D, w: number, d: number, n: number, c: Col | THREE.Material, x: number, z: number, y0 = 0, studsOnTop = true) => {
@@ -206,6 +217,85 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     const g = new RoundedBoxGeometry(w, h, d, 2, r)
     g.translate(0, h / 2, 0)
     return g
+  }
+  // ───────── 積もった雪 ─────────
+  // 真っ白だと光で飛んで、表面のでこぼこが見えなくなるので、少し青みの灰色に落とす（光が当たると白く見える）
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#D3DCE8', roughness: 1, metalness: 0, envMapIntensity: 0.4 })
+  disposers.push(() => snowMat.dispose())
+  let snowSeed = 0
+  /**
+   * 積もった雪。w × d（mm）の面の上に、ふちが丸く盛り上がる雪を載せる。中心が原点で、y は載せる面の高さ。
+   * 雪のふちは波打たせて、載せた面（屋根の色）がふちに残るようにする。
+   *   t: 厚み / r: ふちの丸み（ふちから何 mm で厚みが出きるか） / inset: ふちからどれだけ内に寄せるか / wob: ふちの波の深さ
+   *   eaves: 波打たせるのを前後（z）のふちだけにする（切妻の屋根の軒先） / round: 四角でなく丸く積もらせる（地面の雪だまり）
+   *   lump: 表面のでこぼこの強さ（0 で平ら。屋根は平らにする）
+   *   gaps: 所々に雪のない所をつくる（0〜1。大きいほど切れ目が増える）
+   *   sink: ふちの外を、面の中へどこまで沈めるか（面の厚みより浅く）
+   *   base: 面が平らでないとき、z ごとの面の高さ（切妻の屋根）
+   */
+  const snowField = (
+    parent: THREE.Object3D,
+    w: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    o: { t: number; r: number; inset: number; wob: number; eaves?: boolean; round?: boolean; sink?: number; lump?: number; gaps?: number; base?: (lz: number) => number },
+  ) => {
+    if (!winter) return
+    const seed = ++snowSeed * 12.9898
+    // ふちの丸みが粗くならないよう、丸みが小さいほど細かく割る
+    const cell = Math.max(1, Math.min(2.2, Math.min(w, d) / 8, o.r / 2.5))
+    const nx = Math.round(w / cell)
+    const nz = Math.round(d / cell)
+    const plane = new THREE.PlaneGeometry(w, d, nx, nz)
+    plane.rotateX(-Math.PI / 2)
+    const pos = plane.getAttribute('position')
+    const cover = new Float32Array(pos.count)
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i)
+      const lz = pos.getZ(i)
+      // ゆるい波（-1〜1）。ふちの線と、表面のでこぼこに使う
+      const n = Math.sin(lx * 0.23 + seed) * Math.cos(lz * 0.19 + seed * 1.7) * 0.6 + Math.sin(lx * 0.11 + lz * 0.13 + seed * 0.5) * 0.4
+      const wave = (o.wob * (n + 1)) / 2
+      const edge = o.round
+        ? Math.min(w, d) / 2 - Math.hypot(lx, lz) - wave
+        : Math.min(w / 2 - Math.abs(lx) - (o.eaves ? 0 : wave), d / 2 - Math.abs(lz) - wave)
+      // e: 雪のふちからの距離（mm）。内側が正
+      let e = edge - o.inset
+      if (o.gaps) {
+        // 所々、雪のない所をつくる: 大きくうねる波が高い所を、雪の切れ目にする（波の傾きがおよそ 0.1 / mm なので、10 倍して mm に直す）
+        const g = Math.sin(lx * 0.12 + seed * 3.1) * Math.sin(lz * 0.15 + seed * 0.7) * 0.6 + Math.sin((lx + lz) * 0.07 + seed * 1.3) * 0.4
+        e = Math.min(e, (1 - o.gaps - g) * 10)
+      }
+      const c = clamp01(e / o.r)
+      cover[i] = e
+      const lump = 1 + (o.lump ?? 0.2) * Math.sin(lx * 0.37 + seed * 2.1) * Math.sin(lz * 0.31 + seed)
+      // ふちの外は、面の中へ急に沈める（ふちが格子の目に沿ってガタつかず、なめらかな線で終わる）
+      // 沈める深さは、載せる面の厚みの中に収める（薄い屋根の板の下から、はみ出さないように）
+      pos.setY(i, (o.base?.(lz) ?? 0) + o.t * Math.sqrt(1 - (1 - c) ** 2) * lump - 0.3 + Math.max(-(o.sink ?? 2.4), Math.min(0, e) * 2))
+    }
+    // 雪のふちから離れた外側の三角形は捨てる（沈める分の 1 回りだけ残す）
+    const out = -cell
+    const index = plane.getIndex()
+    if (!index) return
+    const kept: number[] = []
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+      if (cover[a] > out || cover[b] > out || cover[c] > out) kept.push(a, b, c)
+    }
+    plane.setIndex(kept)
+    plane.computeVertexNormals()
+    disposers.push(() => plane.dispose())
+    put(parent, plane, snowMat, x, y, z)
+  }
+  /** 上に載る、雪の丸いこんもり（街灯の頭・木のてっぺん）。半径 r、高さは r × flat */
+  const snowDome = (parent: THREE.Object3D, r: number, flat: number, x: number, y: number, z: number) => {
+    if (!winter) return
+    const g = new THREE.SphereGeometry(r, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+    g.scale(1, flat, 1)
+    disposers.push(() => g.dispose())
+    put(parent, g, snowMat, x, y, z)
   }
   const fontFamily = getComputedStyle(document.body).fontFamily
 
@@ -340,6 +430,88 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
   floor.receiveShadow = true
   scene.add(floor)
 
+  // ───────── 降る雪（冬のあいだ） ─────────
+  // 街の上の空から白い粒が降り、風でゆっくり流れながら、粒ごとに少し揺れる。地面まで落ちたら、また上から。
+  // 粒ごとに大きさと濃さが違い、大きい粒ほど速く落ちる。動きを減らす設定のときは降らせない（積もった雪は見せる）。
+  // 白い地面や壁の上でも見えるよう、粒のふちに薄い青みの灰色を付ける
+  const SNOW = { x0: -330, x1: 370, z0: -160, z1: 180, top: 220, count: 760 }
+  let snowfall: { geo: THREE.BufferGeometry; fall: Float32Array; phase: Float32Array } | null = null
+  if (winter && !input.reducedMotion) {
+    const pos = new Float32Array(SNOW.count * 3)
+    const size = new Float32Array(SNOW.count)
+    const alpha = new Float32Array(SNOW.count)
+    const fall = new Float32Array(SNOW.count)
+    const phase = new Float32Array(SNOW.count)
+    for (let i = 0; i < SNOW.count; i++) {
+      pos[i * 3] = SNOW.x0 + Math.random() * (SNOW.x1 - SNOW.x0)
+      pos[i * 3 + 1] = Math.random() * SNOW.top
+      pos[i * 3 + 2] = SNOW.z0 + Math.random() * (SNOW.z1 - SNOW.z0)
+      // 小さい粒が多く、大きい粒は少し
+      const big = Math.random() ** 2.2
+      size[i] = 4.5 + big * 8
+      alpha[i] = 0.55 + Math.random() * 0.45
+      fall[i] = 8 + big * 10 + Math.random() * 3
+      phase[i] = Math.random() * Math.PI * 2
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1))
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1))
+    // 平行投影なので、粒の大きさは画面の px（端末の画素の密度を掛ける）
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uPx: { value: renderer.getPixelRatio() } },
+      vertexShader: `
+        attribute float aSize;
+        attribute float aAlpha;
+        uniform float uPx;
+        varying float vAlpha;
+        void main() {
+          vAlpha = aAlpha;
+          gl_PointSize = aSize * uPx;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          float core = 1.0 - smoothstep(0.5, 0.78, d);
+          float rim = (1.0 - smoothstep(0.7, 1.0, d)) * 0.42;
+          vec3 col = mix(vec3(0.55, 0.63, 0.74), vec3(1.0), core);
+          gl_FragColor = vec4(col, max(core, rim) * vAlpha);
+        }`,
+      transparent: true,
+      depthWrite: false,
+    })
+    const points = new THREE.Points(geo, m)
+    points.frustumCulled = false
+    scene.add(points)
+    snowfall = { geo, fall, phase }
+    disposers.push(() => {
+      geo.dispose()
+      m.dispose()
+    })
+  }
+  const stepSnow = (dt: number) => {
+    if (!snowfall) return
+    const { geo, fall, phase } = snowfall
+    const attr = geo.getAttribute('position') as THREE.BufferAttribute
+    const pos = attr.array as Float32Array
+    // 風: 東へゆっくり流れ、ときどき強まる
+    const wind = 5 + Math.sin(clock * 0.23) * 4 + Math.sin(clock * 0.61) * 2
+    for (let i = 0; i < fall.length; i++) {
+      pos[i * 3] += (wind * (fall[i] / 14) + Math.sin(clock * 1.1 + phase[i]) * 3.5) * dt
+      pos[i * 3 + 1] -= fall[i] * dt
+      pos[i * 3 + 2] += Math.cos(clock * 0.8 + phase[i]) * 2 * dt
+      if (pos[i * 3] > SNOW.x1) pos[i * 3] -= SNOW.x1 - SNOW.x0
+      if (pos[i * 3 + 1] < 0) {
+        pos[i * 3] = SNOW.x0 + Math.random() * (SNOW.x1 - SNOW.x0)
+        pos[i * 3 + 1] = SNOW.top
+        pos[i * 3 + 2] = SNOW.z0 + Math.random() * (SNOW.z1 - SNOW.z0)
+      }
+    }
+    attr.needsUpdate = true
+  }
+
   // ───────── 建物 ─────────
   type Building = { id: Section; group: THREE.Group; door: THREE.Vector3; x: number; pop: number }
   const buildings: Building[] = []
@@ -371,6 +543,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     // 切妻の屋根（45° のスロープ）。前後に 1 スタッドずつ張り出す
     gableRoof(g, w + 1, d + 2, 2, 'navy', top, (-d * P) / 2)
     stack(g, 1, 1, 2, 'dark', 16, -36, top + BR * 1.4)
+    snowField(g, P, P, 16, top + BR * 3.4, -36, { t: 2.2, r: 3, inset: 0.2, wob: 0.6 })
     put(g, box(13, 28, 1.6, 0.4), mat('coral'), -8, 0, 0.6)
     put(g, new THREE.SphereGeometry(1, 10, 8), mat('mustard'), -4, 14, 1.8)
     windowPane(g, 14, 15, 14, 13)
@@ -387,6 +560,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     stack(g, w, d, 1, 'dark', 0, (-d * P) / 2, 0, false)
     const top = stack(g, w, d, 4, 'light', 0, (-d * P) / 2, BR)
     put(g, blockGeo(w + 2, d + 2, 1), mat('teal'), 0, top, (-d * P) / 2)
+    snowField(g, (w + 2) * P, (d + 2) * P, 0, top + PLATE, (-d * P) / 2, { t: 2.6, r: 1.6, inset: 2, wob: 3, lump: 0.06, gaps: 0.5 })
     put(g, box(w * P, 3.2, 10, 0.5), mat('teal'), 0, BR * 4.1, 4)
     input.workImages.slice(0, 3).forEach((src, i) => {
       const pic = picture(src, 30, 19, 'cover')
@@ -426,6 +600,8 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     })
     put(g, blockGeo(w + 1, d + 1, 1), mat('navy'), 0, y, (-d * P) / 2)
     stack(g, 2, 2, 1, 'dark', 12, -36, y + PLATE)
+    snowField(g, (w + 1) * P, (d + 1) * P, 0, y + PLATE, (-d * P) / 2, { t: 2.6, r: 1.6, inset: 2, wob: 3, lump: 0.06, gaps: 0.5 })
+    snowField(g, 2 * P, 2 * P, 12, y + PLATE + BR, -36, { t: 2.8, r: 5, inset: 0.4, wob: 1.6 })
     put(g, new THREE.CylinderGeometry(0.6, 0.6, 26, 8), mat('black'), -14, y + PLATE + 13, -40)
     put(g, new THREE.SphereGeometry(1.6, 12, 10), mat('coral'), -14, y + PLATE + 26, -40)
     const s = sign(L.career.title, '', 40, 12, '#ffffff', COL.navy)
@@ -464,6 +640,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     // 人形（約 42mm）より背を高くして、着いたときに人形の頭が看板に重ならないようにする
     const top = stack(g, w, d, 5, 'coral', 0, (-d * P) / 2)
     put(g, blockGeo(w + 1, d + 1, 1), mat('white'), 0, top, (-d * P) / 2)
+    snowField(g, (w + 1) * P, (d + 1) * P, 0, top + PLATE, (-d * P) / 2, { t: 2.6, r: 1.6, inset: 2, wob: 0, lump: 0 })
     put(g, box(12, 24, 1.6, 0.4), mat('white'), -8, 0, 0.6)
     windowPane(g, 12, 12, 10, 12)
     windowPane(g, 0, 32, 30, 8)
@@ -473,6 +650,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     g.add(s)
     // ポストは通りの向かい側（南の歩道）に置く。プロムナードに置くと、人形が歩く道とぶつかる
     const post = stack(g, 2, 2, 3, 'coral', -16, 66, 0)
+    snowField(g, 2 * P, 2 * P, -16, post, 66, { t: 2.8, r: 5, inset: 0.4, wob: 1.6 })
     put(g, box(10, 1.2, 1, 0.3), mat('navy'), -16, post - 7, 66 + P + 0.2)
   })
 
@@ -481,6 +659,27 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     const g = new THREE.Group()
     put(g, new THREE.CylinderGeometry(2.2, 2.6, 16 * s, 10), mat('trunk'), 0, 8 * s, 0)
     for (let k = 0; k < 3; k++) put(g, new THREE.CylinderGeometry((9 - k * 2.6) * s, (11 - k * 2.6) * s, 8 * s, 18), mat('leaf'), 0, (16 + k * 7) * s, 0)
+    if (winter) {
+      // 枝の段ごとに、上のほうへ雪をかぶせる（下の縁は波打たせる）。てっぺんにはこんもり、根元には雪だまり
+      for (let k = 0; k < 3; k++) {
+        const rTop = (9 - k * 2.6) * s
+        const rBot = (11 - k * 2.6) * s
+        const coat = new THREE.CylinderGeometry(1, 1, 1, 36, 1, true)
+        const pos = coat.getAttribute('position')
+        for (let i = 0; i < pos.count; i++) {
+          const a = Math.atan2(pos.getZ(i), pos.getX(i))
+          // f: 段の上の縁から、どこまで雪が下りているか（0〜1）
+          const f = pos.getY(i) > 0 ? 0 : 0.42 + 0.16 * Math.sin(a * 3 + k * 2 + x) + 0.08 * Math.sin(a * 7 + z)
+          const r = rTop + (rBot - rTop) * f + 0.5
+          pos.setXYZ(i, Math.cos(a) * r, 4 * s - 8 * s * f, Math.sin(a) * r)
+        }
+        coat.computeVertexNormals()
+        disposers.push(() => coat.dispose())
+        put(g, coat, snowMat, 0, (16 + k * 7) * s, 0)
+      }
+      snowDome(g, 3.8 * s + 0.5, 0.7, 0, 34 * s, 0)
+      snowField(g, 32 * s, 32 * s, 0, 0, 0, { t: 3.2, r: 9, inset: 2, wob: 4, round: true })
+    }
     g.position.set(x, 0, z)
     town.add(g)
     solids.push(g)
@@ -493,8 +692,9 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
   for (let x = -200; x <= 200; x += 80) {
     solids.push(put(town, new THREE.CylinderGeometry(0.9, 1.2, 44, 8), mat('black'), x, 22, 30))
     put(town, new THREE.CylinderGeometry(3, 2, 4, 12), mat('white'), x, 46, 30)
+    snowDome(town, 3.3, 0.6, x, 48, 30)
   }
-  // ベンチ（動かせる）。4 × 1 スタッド。group の原点が足元の中心
+  // ベンチ（動かせる）。4 × 1 スタッド。group の原点が足元の中心。下のレバーと札も、ここに足す
   type Prop = { id: string; group: THREE.Group; w: number; d: number; h: number; place: { x: number; z: number; rot: number } }
   const props: Prop[] = []
   const bench = (id: string, x: number, z: number) => {
@@ -502,6 +702,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     put(group, blockGeo(4, 1, 1), mat('dark'), 0, 4, 0)
     stack(group, 1, 1, 1, 'dark', -12, 0, 0, false)
     stack(group, 1, 1, 1, 'dark', 12, 0, 0, false)
+    snowField(group, 4 * P - 1, P - 1, 0, 4 + PLATE, 0, { t: 2.4, r: 3, inset: 0.2, wob: 0.8 })
     group.userData.prop = id
     town.add(group)
     const prop: Prop = { id, group, w: 4, d: 1, h: 4 + PLATE + 1.7, place: { x, z, rot: 0 } }
@@ -690,7 +891,6 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     town.add(group)
     return { group, big, small, angle: input.dark ? 0.5 : -0.5, goal: input.dark ? 0.5 : -0.5 }
   })()
-  solids.push(lever.group)
 
   // ───────── レバーの右隣の札（言語の切り替え） ─────────
   // 2 本の柱に渡した軸に、表が EN・裏が JA の札。押すと半回転し、回り終えたら言語を切り替える
@@ -744,7 +944,11 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     const a = input.lang === 'ja' ? Math.PI : 0
     return { group, card, angle: a, goal: a, sent: true }
   })()
-  solids.push(flip.group)
+  // レバーと札も、ベンチと同じく長押しで持ち上げて置き直せる（短く押すだけなら、いつもどおり切り替える）。足元は 4 × 2 の台
+  for (const [id, group] of [['lever', lever.group], ['flip', flip.group]] as const) {
+    const h = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()).y
+    props.push({ id, group, w: 4, d: 2, h, place: { x: group.position.x, z: group.position.z, rot: 0 } })
+  }
 
   // ───────── 人形 ─────────
   const fig = new THREE.Group()
@@ -878,8 +1082,39 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
   let facing = 0
   let openOnArrive = true
   let beckon: { b: Building; next: number; left: number } | null = null // 入口を示すために、建物を何度か弾ませる
+
+  // ───────── PC: 人形の頭の右横の吹き出し（W A S D で歩ける） ─────────
+  // 最初に建物の前に着いたら出し、パネルを開いているあいだは隠す。キーで歩き始めたら消して、もう出さない。
+  // 頭の上だと、最初に止まる場所で建物の看板に重なるので、右横に出す
+  const touchWalk = matchMedia('(pointer: coarse)').matches
+  const bubbleEl = touchWalk ? null : (input.bubble ?? null)
+  let bubble: 'wait' | 'show' | 'gone' = 'wait'
+  let bubbleAt = { x: NaN, y: NaN } // 前に置いた位置（px）。変わったときだけ書き換える
+  const headSide = new THREE.Vector3()
+  const dismissBubble = () => {
+    bubble = 'gone'
+  }
+  /** 描いたあとに呼ぶ。人形の頭の右横（画面の右）に合わせ、出す・隠す・消すを data-state で伝える（見た目の移り変わりは CSS） */
+  const placeBubble = () => {
+    if (!bubbleEl) return
+    const state = bubble === 'gone' ? 'gone' : bubble === 'show' && !panelOpen ? 'on' : 'off'
+    if (bubbleEl.dataset.state !== state) bubbleEl.dataset.state = state
+    // 頭の真ん中から、画面の右の向きへ頭の半径と少し
+    fig.localToWorld(headSide.set(0, 33, 0))
+    headSide.x += Math.cos(view.yaw) * 7
+    headSide.z -= Math.sin(view.yaw) * 7
+    headSide.project(camera)
+    const x = Math.round(((headSide.x + 1) / 2) * vw)
+    const y = Math.round(((1 - headSide.y) / 2) * vh)
+    if (x === bubbleAt.x && y === bubbleAt.y) return
+    bubbleAt = { x, y }
+    bubbleEl.style.left = `${x}px`
+    bubbleEl.style.top = `${y}px`
+  }
+
   const arrive = (b: Building) => {
     b.pop = 1
+    if (bubble === 'wait') bubble = 'show'
     if (!openOnArrive) {
       // パネルは開かず、少し間をおいてもう 2 回弾ませる
       beckon = { b, next: clock + 1.1, left: 2 }
@@ -1111,7 +1346,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
   let drag: { x: number; y: number; moved: number } | null = null
   // タッチの端末（スマホ・タブレット）: 視点は動かさない。押した場所にスティック（ぷにコン）が出て、左右に倒した分だけ歩く。
   // 離すと一番近い建物の前の道で止まる。倒さずに離す（タップ）と、建物や看板を押したことになる。何も無い所なら目の前の建物に入る
-  const touchWalk = matchMedia('(pointer: coarse)').matches
+  // （touchWalk は上の吹き出しのところで決めている）
   const STICK = 36 // つまみが動ける半径（px）
   let swipe: { x0: number; vel: number } | null = null
   const stickEl = input.stick ?? null
@@ -1141,10 +1376,12 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
       if (stickEl) stickEl.dataset.y = String(e.clientY)
       showStick(e.clientX, e.clientY, 0)
     }
-    // 小物の上で押したら、長押しを待つ（動かす前に指を動かしたら、いつもどおり街を回す）
+    // 小物（ベンチ・レバー・札）の上で押したら、長押しを待つ（動かす前に指を動かしたら、いつもどおり街を回す。
+    // 長押しにならずに離したら、レバーと札はいつもどおり切り替える）
     const t = pick(e)
-    if (t && 'place' in t && !seating && !input.reducedMotion) {
-      pressing = { prop: t, timer: window.setTimeout(() => pickUp(t), HOLD_MS), t: 0 }
+    const prop = t ? props.find((p) => p.group === t.group) : undefined
+    if (prop && !seating && !input.reducedMotion) {
+      pressing = { prop, timer: window.setTimeout(() => pickUp(prop), HOLD_MS), t: 0 }
       loop()
     }
   }
@@ -1321,6 +1558,7 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     }
     const key = keyOf(e)
     if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      dismissBubble()
       keys.add(key)
       path = []
       goal = null
@@ -1329,11 +1567,13 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
       loop()
     } else if (key === 'ArrowDown') {
       e.preventDefault()
+      dismissBubble()
       toStreet()
     } else if (key === 'Enter' || key === 'ArrowUp') {
       const near = buildings.reduce((a, b) => (Math.abs(b.x - fig.position.x) < Math.abs(a.x - fig.position.x) ? b : a))
       if (Math.abs(near.x - fig.position.x) < 50) {
         e.preventDefault()
+        dismissBubble()
         goTo(near.id)
       }
     }
@@ -1495,8 +1735,10 @@ export function mountTown(host: HTMLElement, input: TownInput): TownBench {
     want.y += (narrow() ? 46 : 34) * tall
     view.target.lerp(want, input.reducedMotion ? 1 : Math.min(1, dt * 3))
     if (view.target.distanceTo(want) > 0.2) moving = true
+    stepSnow(dt)
     placeCamera()
     renderer.render(scene, camera)
+    placeBubble()
     needsRender = false
     if (!readySent) {
       readySent = true

@@ -25,6 +25,14 @@ type Props = {
 /** 手前の歩道の看板のアイコン。3D の板に描くため、隠した DOM に描いて SVG を読み取る */
 const LINK_ICONS: Record<TownLink['id'], IconType> = { x: FaXTwitter, github: FaGithub, zenn: SiZenn, mail: PiEnvelopeSimpleBold }
 
+/** 吹き出しのキーの絵。キーボードと同じ並び（W が上の段の真ん中、A S D が下の段） */
+const WALK_KEYS: { key: string; at: string }[] = [
+  { key: 'W', at: 'col-start-2' },
+  { key: 'A', at: 'col-start-1' },
+  { key: 'S', at: 'col-start-2' },
+  { key: 'D', at: 'col-start-3' },
+]
+
 
 /** WebGL が使えないとき、街の代わりに出すリンク */
 const FALLBACK: { id: Section; href: string }[] = [
@@ -56,6 +64,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
   const [sheetFull, setSheetFull] = useState(true)
   const sheetDrag = useRef<{ y: number } | null>(null)
   const stick = useRef<HTMLDivElement>(null)
+  const bubble = useRef<HTMLDivElement>(null)
   const t = town[lang]
 
   const go = useCallback((id: Section) => {
@@ -105,6 +114,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
         onArrive: (id) => setOpen(id),
         onNear: (id) => setNear(id),
         stick: stick.current,
+        bubble: bubble.current,
         onLeave: (toStreet) => {
           setOpen(null)
           // 通りに出たら、どの建物も選んでいない状態に戻す
@@ -224,6 +234,22 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
         </div>
       )}
 
+
+      {/* PC: 人形の頭の右横の吹き出し（W A S D で歩ける）。位置と出し入れ（data-state: off / on / gone）は街が合わせる（lib/town/scene.ts）。
+          出すときは少し間をおいてから、キーで歩き始めたら（gone）ゆっくり浮きながら消える。白い壁や道に溶けないよう、濃い地（ink）に白いキー */}
+      <div ref={bubble} aria-hidden data-state="off" className="group pointer-events-none absolute z-[5] -translate-y-1/2 pl-[14px]">
+        <div className="relative flex translate-y-1 items-center gap-[14px] whitespace-nowrap rounded-[16px] bg-ink px-[18px] py-[13px] text-[17px] font-bold text-paper opacity-0 shadow-[0_3px_0_rgb(var(--shadow-rgb)/0.22),0_8px_20px_rgb(var(--shadow-rgb)/0.18)] transition-[opacity,transform] duration-300 group-data-[state=gone]:-translate-y-3 group-data-[state=on]:translate-y-0 group-data-[state=gone]:duration-1000 group-data-[state=on]:opacity-100 group-data-[state=on]:delay-300 motion-reduce:!transform-none">
+          <span className="grid grid-cols-3 gap-[3px]">
+            {WALK_KEYS.map(({ key, at }) => (
+              <kbd key={key} className={`grid h-[26px] w-[26px] place-items-center rounded-[6px] bg-paper font-mono text-[13px] font-extrabold leading-none text-ink shadow-[0_2px_0_rgb(var(--shadow-rgb)/0.45)] ${at}`}>
+                {key}
+              </kbd>
+            ))}
+          </span>
+          {t.walkBubble}
+          <span aria-hidden className="absolute right-full top-1/2 -mr-2 -mt-2 h-4 w-4 rotate-45 rounded-[3px] bg-ink" />
+        </div>
+      </div>
 
       {/* タッチの端末: 押した場所に出るスティック（ぷにコン）。位置とつまみの傾きは街が合わせる（lib/town/scene.ts） */}
       <div
