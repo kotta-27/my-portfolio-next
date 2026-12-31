@@ -299,7 +299,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
         ref={aside}
         aria-live="polite"
         aria-hidden={!panel}
-        className={`absolute z-20 flex flex-col gap-[14px] overflow-auto rounded-[20px] bg-tile px-4 pb-[26px] sm:px-6 pt-[22px] text-ink shadow-[0_6px_0_rgb(var(--shadow-rgb)/0.1),0_20px_50px_rgb(var(--shadow-rgb)/0.12)] transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] inset-x-[4px] bottom-[4px] ${sheetFull ? 'h-[86%]' : 'h-[40%]'} transition-[transform,height] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-[84px] sm:h-auto sm:w-[min(600px,54%)] ${
+        className={`absolute z-20 flex flex-col gap-[14px] overflow-y-auto overflow-x-hidden rounded-[20px] bg-tile px-4 pb-[26px] sm:px-6 pt-[22px] text-ink shadow-[0_6px_0_rgb(var(--shadow-rgb)/0.1),0_20px_50px_rgb(var(--shadow-rgb)/0.12)] transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] inset-x-[4px] bottom-[4px] ${sheetFull ? 'h-[86%]' : 'h-[40%]'} transition-[transform,height] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-[84px] sm:h-auto sm:w-[min(600px,54%)] ${
           panel ? 'translate-x-0 translate-y-0' : 'translate-y-[calc(100%+20px)] sm:translate-x-[calc(100%+30px)] sm:translate-y-0'
         }`}
       >
@@ -322,7 +322,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
                   else close()
                 } else setSheetFull((v) => !v)
               }}
-              className="-mx-6 -mt-[14px] mb-[-6px] flex touch-none justify-center py-2 sm:hidden"
+              className="-mx-4 -mt-[14px] mb-[-6px] flex touch-none justify-center py-2 sm:hidden"
             >
               <span aria-hidden className="h-[5px] w-[44px] rounded-full bg-ink/20" />
             </button>
