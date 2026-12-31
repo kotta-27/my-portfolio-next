@@ -79,7 +79,7 @@ export const town: Record<Lang, TownStrings> = {
       kana: '水野 航太',
       role: 'SOFTWARE ENGINEER · TOKYO',
       story:
-        '大学院では量子アルゴリズムと格子暗号を研究しながら、量子の考え方をゲームや触れる UI で伝えるものを作ってきました。株式会社スタディストで、メインプロダクトであるTeachme Bizの開発を主に行なっています。',
+        '大学院では量子アルゴリズムと格子暗号を研究しながら、量子の考え方をゲームや触れる UI で伝えるものを作ってきました。現在は、株式会社スタディストで、メインプロダクトであるTeachme Bizの開発を主に行なっています。',
       link: { text: '株式会社スタディスト', href: 'https://studist.jp/' },
       likes: 'LIKES',
       likeItems: [
