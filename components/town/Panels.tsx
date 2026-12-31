@@ -59,7 +59,8 @@ function About({ lang }: { lang: Lang }) {
           <span className="mt-[10px] font-mono text-[11.5px] font-bold tracking-[.06em] text-teal">{a.role}</span>
         </span>
       </div>
-      <p className="text-[14.5px] leading-[1.9] text-ink/80">
+      {/* 全体の改行設定（globals.css の文節改行・pretty）だと幅の途中で折り返すので、ここでは右端まで使う */}
+      <p className="text-wrap break-normal text-[14.5px] leading-[1.9] text-ink/80">
         {a.story.split(a.link.text).map((part, i) => (
           <span key={i}>
             {i > 0 && (
@@ -67,7 +68,8 @@ function About({ lang }: { lang: Lang }) {
                 {a.link.text}
               </a>
             )}
-            {part}
+            {/* 最後の行が「す。」だけにならないよう、文末はひとかたまりで折り返す */}
+            {part.split(/(行なっています。)$/).map((s, j) => (j === 1 ? <span key={j} className="whitespace-nowrap">{s}</span> : s))}
           </span>
         ))}
       </p>
