@@ -35,6 +35,9 @@ const WALK_KEYS: { key: string; at: string }[] = [
 ]
 
 
+/** スマホで下から出るパネルの高さの上限（画面の高さに対する割合）。下の max-h の値とそろえる。中身が短ければ、その高さまで縮む */
+const SHEET = { full: 0.86, peek: 0.4 }
+
 /** WebGL が使えないとき、街の代わりに出すリンク */
 const FALLBACK: { id: Section; href: string }[] = [
   { id: 'works', href: '/works' },
@@ -60,6 +63,7 @@ export function TownView({ lang: initialLang, panels, workImages, careerLogos }:
   const bench = useRef<TownBench | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'none'>('loading')
   const [open, setOpen] = useState<Section | null>(null)
+  const [shown, setShown] = useState<Section | null>(null)
   const [target, setTarget] = useState<Section | null>(null)
   // スマホ: 人形に一番近い建物（下の地図で今いる場所を示す）と、下から出るパネルの高さ（少しだけ / 全部）
   const [near, setNear] = useState<Section>('about')
@@ -163,13 +167,28 @@ export function TownView({ lang: initialLang, panels, workImages, careerLogos }:
     bench.current?.setLang(lang)
   }, [lang])
 
+  // カメラは、パネルが実際に覆う高さに合わせる（scrollHeight = 中身の高さ）
   useEffect(() => {
-    bench.current?.setPanelOpen(open !== null, aside.current?.offsetWidth, sheetFull ? 0.86 : 0.4)
-  }, [open, sheetFull])
+    const el = aside.current
+    const limit = sheetFull ? SHEET.full : SHEET.peek
+    const sheet = el?.parentElement ? Math.min(limit, el.scrollHeight / el.parentElement.clientHeight) : limit
+    bench.current?.setPanelOpen(open !== null, el?.offsetWidth, sheet)
+  }, [open, sheetFull, lang])
+
+  // 閉じるときは、下へ隠れきるまで中身を残す（先に消すと、パネルが急に縮んで見える）
+  useEffect(() => {
+    if (open) {
+      setShown(open)
+      return
+    }
+    const timer = window.setTimeout(() => setShown(null), 500)
+    return () => window.clearTimeout(timer)
+  }, [open])
 
   // 建物に着いたら、パネルは上まで開いた状態から（つまみを下へ引くと縮む）
   useEffect(() => {
-    setSheetFull(true)
+    // 閉じるときに戻すと、隠れながら伸びて見えるので、開いたときだけ
+    if (open) setSheetFull(true)
   }, [open])
 
   useEffect(() => {
@@ -179,7 +198,8 @@ export function TownView({ lang: initialLang, panels, workImages, careerLogos }:
     return () => window.removeEventListener('keydown', onKey)
   }, [open, close])
 
-  const panel = open ? panels[lang][open] : null
+  const section = open ?? shown
+  const panel = section ? panels[lang][section] : null
 
   return (
     <section aria-label={t.label} className="relative h-[100svh] min-h-[560px] overflow-hidden bg-gradient-to-b from-tile/60 to-soft">
@@ -304,12 +324,12 @@ export function TownView({ lang: initialLang, panels, workImages, careerLogos }:
       <aside
         ref={aside}
         aria-live="polite"
-        aria-hidden={!panel}
-        className={`absolute z-20 flex flex-col gap-[14px] overflow-y-auto overflow-x-hidden rounded-[20px] bg-tile px-4 pb-[26px] sm:px-6 pt-[22px] text-ink shadow-[0_6px_0_rgb(var(--shadow-rgb)/0.1),0_20px_50px_rgb(var(--shadow-rgb)/0.12)] transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] inset-x-[4px] bottom-[4px] ${sheetFull ? 'h-[86%]' : 'h-[40%]'} transition-[transform,height] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-[84px] sm:h-auto sm:w-[min(600px,54%)] ${
-          panel ? 'translate-x-0 translate-y-0' : 'translate-y-[calc(100%+20px)] sm:translate-x-[calc(100%+30px)] sm:translate-y-0'
+        aria-hidden={!open}
+        className={`absolute z-20 flex flex-col gap-[14px] overflow-y-auto overflow-x-hidden rounded-[20px] bg-tile px-4 pb-[26px] sm:px-6 pt-[22px] text-ink shadow-[0_6px_0_rgb(var(--shadow-rgb)/0.1),0_20px_50px_rgb(var(--shadow-rgb)/0.12)] transition-transform duration-[450ms] ease-[cubic-bezier(.2,.8,.2,1)] inset-x-[4px] bottom-[4px] ${sheetFull ? 'max-h-[86%]' : 'max-h-[40%]'} transition-[transform,max-height] sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-[84px] sm:max-h-none sm:w-[min(600px,54%)] ${
+          open ? 'translate-x-0 translate-y-0' : 'translate-y-[calc(100%+20px)] sm:translate-x-[calc(100%+30px)] sm:translate-y-0'
         }`}
       >
-        {panel && open && (
+        {panel && section && (
           <>
             {/* スマホ: つまみ。上へ引くと全部、下へ引くと少しだけ（少しだけのときは閉じる）。タップで切り替え */}
             <button
@@ -324,7 +344,10 @@ export function TownView({ lang: initialLang, panels, workImages, careerLogos }:
                 sheetDrag.current = null
                 if (dy < -24) setSheetFull(true)
                 else if (dy > 24) {
-                  if (sheetFull) setSheetFull(false)
+                  // 中身が短くて縮める余地がほとんどなければ、そのまま閉じる
+                  const el = aside.current
+                  const canShrink = !!el?.parentElement && el.scrollHeight > el.parentElement.clientHeight * (SHEET.peek + 0.1)
+                  if (sheetFull && canShrink) setSheetFull(false)
                   else close()
                 } else setSheetFull((v) => !v)
               }}
@@ -333,7 +356,7 @@ export function TownView({ lang: initialLang, panels, workImages, careerLogos }:
               <span aria-hidden className="h-[5px] w-[44px] rounded-full bg-ink/20" />
             </button>
             <header className="flex items-center gap-[10px]">
-              <span aria-hidden className={`h-[14px] w-[14px] rounded-[3px] shadow-[0_2px_0_rgb(0_0_0/0.18)] ${DOT[open]}`} />
+              <span aria-hidden className={`h-[14px] w-[14px] rounded-[3px] shadow-[0_2px_0_rgb(0_0_0/0.18)] ${DOT[section]}`} />
               <span className="font-mono text-[12px] font-bold tracking-[.08em] text-mute">{panel.eyebrow}</span>
               <button type="button" onClick={close} aria-label={t.close} className="ml-auto grid h-8 w-8 place-items-center rounded-[9px] bg-soft text-mute hover:text-ink">
                 <PiXBold className="text-[14px]" />
