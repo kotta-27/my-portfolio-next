@@ -23,10 +23,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
   const workImages = featured.flatMap((f) => projectsData.filter((p) => p.slug === f.slug).map((p) => p.image)).slice(0, 3)
   const careerLogos = career.map((c) => c.logo)
 
+  // 言語を切り替えた瞬間に出せるよう、日英の両方を渡しておく（サーバーへ取りに行くと、返事を待つ間が空く）
+  const panels = { ja: townPanels('ja', career, outputs), en: townPanels('en', career, outputs) }
+
   return (
     <main className="font-sans text-ink">
       <h1 className="sr-only">Kota Mizuno</h1>
-      <TownView lang={lang} panels={townPanels(lang, career, outputs)} workImages={workImages} careerLogos={careerLogos} />
+      <TownView lang={lang} panels={panels} workImages={workImages} careerLogos={careerLogos} />
     </main>
   )
 }

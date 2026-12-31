@@ -1,6 +1,6 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useOptimistic, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import type { Lang } from '@/types'
@@ -13,16 +13,31 @@ export function saveLang(target: Lang) {
   document.cookie = `lang=${target}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax${domain}`
 }
 
+type Props = {
+  lang: Lang
+  /** 両方の言語をすでに持っている画面（街）用。渡すと、保存と画面の切り替えはこの関数に任せる */
+  onSwitch?: (target: Lang) => void
+}
+
 /** EN / JA segmented switch; the teal pill slides to the active language. */
-export function LangToggle({ lang }: { lang: Lang }) {
+export function LangToggle({ lang, onSwitch }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  // サーバーの返事を待たずに、ボタンの印だけ先に動かす
+  const [shown, setShown] = useOptimistic(lang)
 
   // 言語は URL に載せず cookie に保存する。kotap.dev 上では www と blog で共有する
   function switchTo(target: Lang) {
     if (target === lang) return
+    if (onSwitch) {
+      onSwitch(target)
+      return
+    }
     saveLang(target)
-    startTransition(() => router.refresh())
+    startTransition(() => {
+      setShown(target)
+      router.refresh()
+    })
   }
 
   return (
@@ -34,7 +49,7 @@ export function LangToggle({ lang }: { lang: Lang }) {
       }`}
     >
       {LANGS.map((target) => {
-        const active = target === lang
+        const active = target === shown
         return (
           <button
             key={target}

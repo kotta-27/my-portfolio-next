@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { FaGithub, FaXTwitter } from 'react-icons/fa6'
 import { SiZenn } from 'react-icons/si'
 import { PiArrowRightBold, PiArrowsHorizontalBold, PiEnvelopeSimpleBold, PiXBold } from 'react-icons/pi'
@@ -16,8 +16,9 @@ import { useRouter } from 'next/navigation'
 import { ThemeToggle, toggleTheme } from '@/components/ThemeToggle'
 
 type Props = {
+  /** 最初の言語。そのあとの切り替えは TownView が持つ */
   lang: Lang
-  panels: Record<Section, PanelContent>
+  panels: Record<Lang, Record<Section, PanelContent>>
   workImages: string[]
   careerLogos: string[]
 }
@@ -47,11 +48,12 @@ const FALLBACK: { id: Section; href: string }[] = [
  * URL の #at-works などで、その建物から始まる（下の一覧の #projects などのアンカーとぶつからないよう、at- を付ける）。
  * three は大きいので、ここが描かれてから読み込む。WebGL が使えないときは、街の代わりに各ページ（/works など）へのリンクを並べる。
  */
-export function TownView({ lang, panels, workImages, careerLogos }: Props) {
+export function TownView({ lang: initialLang, panels, workImages, careerLogos }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const aside = useRef<HTMLElement>(null)
   const icons = useRef<HTMLDivElement>(null)
   const router = useRouter()
+  const [lang, setLang] = useState(initialLang)
   // 言語を切り替えても街は作り直さない（人形の位置や開いているパネルを保つ）。札から切り替えるときに今の言語を読むための控え
   const langRef = useRef(lang)
   langRef.current = lang
@@ -66,6 +68,14 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
   const stick = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const t = town[lang]
+
+  /** 文言は日英とも手元にあるので、すぐ切り替える。サーバーの取り直しは裏で行う（戻る・進むで古い言語のページを出さないため） */
+  const switchLang = useCallback((target: Lang) => {
+    saveLang(target)
+    setLang(target)
+    document.documentElement.lang = target
+    startTransition(() => router.refresh())
+  }, [router])
 
   const go = useCallback((id: Section) => {
     setTarget(id)
@@ -98,11 +108,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
         dark: document.documentElement.classList.contains('dark'),
         onToggleTheme: toggleTheme,
         lang,
-        onToggleLang: () => {
-          // 中身（パネルの文言など）だけをサーバーから取り直す。ページは読み込み直さない
-          saveLang(langRef.current === 'ja' ? 'en' : 'ja')
-          router.refresh()
-        },
+        onToggleLang: () => switchLang(langRef.current === 'ja' ? 'en' : 'ja'),
         onLink: (href) => {
           if (href.startsWith('mailto:')) location.href = href
           else window.open(href, '_blank', 'noopener,noreferrer')
@@ -173,7 +179,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open, close])
 
-  const panel = open ? panels[open] : null
+  const panel = open ? panels[lang][open] : null
 
   return (
     <section aria-label={t.label} className="relative h-[100svh] min-h-[560px] overflow-hidden bg-gradient-to-b from-tile/60 to-soft">
@@ -212,7 +218,7 @@ export function TownView({ lang, panels, workImages, careerLogos }: Props) {
         ))}
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
-          <LangToggle lang={lang} />
+          <LangToggle lang={lang} onSwitch={switchLang} />
         </div>
       </nav>
 
